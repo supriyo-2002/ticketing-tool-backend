@@ -19,6 +19,7 @@ const statusRoutes = require("./routes/statusRoutes");
 const priorityRoutes = require("./routes/priorityRoutes");
 const profileRoutes = require("./routes/profileRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const commentRoutes = require("./routes/commentRoutes");
 // Initialize the Express application.
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -54,6 +55,7 @@ app.use("/api/statuses", statusRoutes);
 app.use("/api/priorities", priorityRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/tickets", commentRoutes);
 // Health-check endpoint.
 app.get("/", (req, res) => {
     res.status(200).json({
