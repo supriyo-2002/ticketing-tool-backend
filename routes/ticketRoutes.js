@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -11,6 +12,13 @@ const {
 } = require("../controllers/ticketControllers");
 
 const authMiddleware = require("../middleware/authMiddleware");
+
+/**
+ * @swagger
+ * tags:
+ *   - name: Tickets
+ *     description: Ticket management APIs
+ */
 
 /**
  * @swagger
@@ -30,7 +38,7 @@ const authMiddleware = require("../middleware/authMiddleware");
  *       - Filter by project, assignee, status, priority, and ticket type.
  *       - Retrieve tickets assigned to the logged-in user.
  *       - Retrieve tickets created by the logged-in user.
- *       - Retrieve independent Tasks (Tasks without a parent Story).
+ *       - Retrieve independent Tasks.
  *       - Retrieve Tasks belonging to a specific Story.
  *       - Search tickets by title.
  *       - Pagination using limit and offset.
@@ -43,7 +51,6 @@ const authMiddleware = require("../middleware/authMiddleware");
  *       - Tickets
  *     security:
  *       - bearerAuth: []
- *
  *     parameters:
  *       - in: query
  *         name: project_id
@@ -57,7 +64,7 @@ const authMiddleware = require("../middleware/authMiddleware");
  *         schema:
  *           type: string
  *           format: uuid
- *         description: Filter Tasks assigned to a specific employee.
+ *         description: Filter tickets by assigned employee.
  *
  *       - in: query
  *         name: my_tickets
@@ -89,9 +96,7 @@ const authMiddleware = require("../middleware/authMiddleware");
  *         name: ticket_type
  *         schema:
  *           type: string
- *           enum:
- *             - STORY
- *             - TASK
+ *           enum: [STORY, TASK]
  *         description: Filter by Story or Task.
  *
  *       - in: query
@@ -148,11 +153,9 @@ const authMiddleware = require("../middleware/authMiddleware");
  *                 count:
  *                   type: integer
  *                   example: 10
- *                   description: Number of tickets returned on this page.
  *                 total:
  *                   type: integer
  *                   example: 25
- *                   description: Total matching tickets before pagination.
  *                 pagination:
  *                   type: object
  *                   properties:
@@ -175,9 +178,7 @@ const authMiddleware = require("../middleware/authMiddleware");
  *                         format: uuid
  *                       ticket_type:
  *                         type: string
- *                         enum:
- *                           - STORY
- *                           - TASK
+ *                         enum: [STORY, TASK]
  *                       title:
  *                         type: string
  *                         example: Implement Login API
@@ -212,7 +213,6 @@ const authMiddleware = require("../middleware/authMiddleware");
  *                             example: STORY
  *                       child_task_count:
  *                         type: integer
- *                         description: Number of active child Tasks. Returned for Stories.
  *                       created_by:
  *                         type: string
  *                         format: uuid
@@ -248,23 +248,104 @@ const authMiddleware = require("../middleware/authMiddleware");
  *                 value:
  *                   success: false
  *                   message: limit must be an integer between 1 and 200.
- *
  *       401:
  *         description: Authentication required.
+ *       500:
+ *         description: Server error.
  *
+ *   post:
+ *     summary: Create a Story or Task
+ *     description: Creates a new ticket in a project accessible to the authenticated user.
+ *     tags:
+ *       - Tickets
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - project_id
+ *               - title
+ *             properties:
+ *               project_id:
+ *                 type: string
+ *                 format: uuid
+ *               ticket_type:
+ *                 type: string
+ *                 enum: [STORY, TASK]
+ *                 default: TASK
+ *               title:
+ *                 type: string
+ *                 example: Implement Login API
+ *               description:
+ *                 type: string
+ *                 nullable: true
+ *               status_id:
+ *                 type: string
+ *                 format: uuid
+ *               priority_id:
+ *                 type: string
+ *                 format: uuid
+ *               assigned_to:
+ *                 type: string
+ *                 format: uuid
+ *                 nullable: true
+ *               parent_ticket_id:
+ *                 type: string
+ *                 format: uuid
+ *                 nullable: true
+ *               due_date:
+ *                 type: string
+ *                 format: date
+ *                 nullable: true
+ *           examples:
+ *             createStory:
+ *               summary: Create a Story
+ *               value:
+ *                 project_id: 11111111-1111-4111-8111-111111111111
+ *                 ticket_type: STORY
+ *                 title: User Authentication
+ *                 description: Implement user authentication functionality.
+ *                 status_id: f05ea9ce-c78b-4913-98d6-96b1b0acbb22
+ *                 priority_id: 22945abd-c2cc-49d9-a2ea-35f9d27a44fc
+ *             createTask:
+ *               summary: Create a Task under a Story
+ *               value:
+ *                 project_id: 11111111-1111-4111-8111-111111111111
+ *                 ticket_type: TASK
+ *                 title: Create Login API
+ *                 description: Develop the login endpoint.
+ *                 status_id: f05ea9ce-c78b-4913-98d6-96b1b0acbb22
+ *                 priority_id: 22945abd-c2cc-49d9-a2ea-35f9d27a44fc
+ *                 parent_ticket_id: f45ae6a2-41db-47c5-bb09-fced5faf4bad
+ *                 assigned_to: 66a15c11-4bd6-46b7-9d66-1df82e4cda31
+ *     responses:
+ *       201:
+ *         description: Ticket created successfully.
+ *       400:
+ *         description: Invalid input or ticket relationship.
+ *       401:
+ *         description: Authentication required.
+ *       403:
+ *         description: User does not have access to the project.
+ *       404:
+ *         description: Project, status, priority, parent Story, or assignee not found.
  *       500:
  *         description: Server error.
  */
-
-router.post("/", authMiddleware, createTicket);
-router.get("/", authMiddleware, getTickets);
 
 /**
  * @swagger
  * /api/tickets/{ticketId}:
  *   get:
  *     summary: Get a ticket by ID
- *     description: Retrieves ticket details, status, priority, project, creator, assignee, parent Story, child Tasks, comments, activities, and history.
+ *     description: |
+ *       Retrieves ticket details, status, priority, project, creator,
+ *       assignee, parent Story, child Tasks, comments, activities, and history.
+ *       Soft-deleted tickets are excluded.
  *     tags:
  *       - Tickets
  *     security:
@@ -276,26 +357,25 @@ router.get("/", authMiddleware, getTickets);
  *         schema:
  *           type: string
  *           format: uuid
- *         description: Ticket UUID
+ *         description: Ticket UUID.
  *     responses:
  *       200:
- *         description: Ticket details retrieved successfully
+ *         description: Ticket details retrieved successfully.
  *       400:
- *         description: Invalid ticket ID
+ *         description: Invalid ticket ID.
  *       401:
- *         description: Authentication required
+ *         description: Authentication required.
  *       403:
- *         description: User does not have access to this ticket
+ *         description: User does not have access to this ticket.
  *       404:
- *         description: Ticket not found
+ *         description: Ticket not found.
  *       500:
- *         description: Server error
+ *         description: Server error.
  *
  *   put:
  *     summary: Update a ticket
  *     description: |
- *       Updates selected fields of an existing ticket.
- *       Only send the fields that need to change.
+ *       Updates selected ticket fields. Only send the fields that need to change.
  *
  *       Story and Task rules:
  *       - Stories cannot have a parent Story or an assignee.
@@ -303,6 +383,8 @@ router.get("/", authMiddleware, getTickets);
  *       - A Task can only be associated with an active Story in the same project and organization.
  *       - Set parent_ticket_id to null to detach a Task from its Story.
  *       - Set assigned_to to null to unassign a Task.
+ *
+ *       Use PATCH /api/tickets/{ticketId}/status for Kanban status changes.
  *     tags:
  *       - Tickets
  *     security:
@@ -314,7 +396,7 @@ router.get("/", authMiddleware, getTickets);
  *         schema:
  *           type: string
  *           format: uuid
- *         description: Ticket UUID
+ *         description: Ticket UUID.
  *     requestBody:
  *       required: true
  *       content:
@@ -330,30 +412,25 @@ router.get("/", authMiddleware, getTickets);
  *               description:
  *                 type: string
  *                 nullable: true
- *                 example: Investigate and fix the login validation problem.
  *               status_id:
  *                 type: string
  *                 format: uuid
- *                 example: f05ea9ce-c78b-4913-98d6-96b1b0acbb22
+ *                 description: Status UUID. For Kanban drag-and-drop, use the dedicated PATCH endpoint.
  *               priority_id:
  *                 type: string
  *                 format: uuid
- *                 example: 22945abd-c2cc-49d9-a2ea-35f9d27a44fc
  *               assigned_to:
  *                 type: string
  *                 format: uuid
  *                 nullable: true
- *                 description: Employee UUID, or null to unassign a Task
  *               due_date:
  *                 type: string
  *                 format: date
  *                 nullable: true
- *                 description: Due date in YYYY-MM-DD format, or null to clear it
  *               parent_ticket_id:
  *                 type: string
  *                 format: uuid
  *                 nullable: true
- *                 description: Parent Story UUID, or null to make the Task independent
  *           examples:
  *             updateTicket:
  *               summary: Update ticket details
@@ -374,21 +451,24 @@ router.get("/", authMiddleware, getTickets);
  *                 parent_ticket_id: null
  *     responses:
  *       200:
- *         description: Ticket updated successfully
+ *         description: Ticket updated successfully.
  *       400:
- *         description: Invalid input, invalid parent Story, or no changes detected
+ *         description: Invalid input, invalid parent Story, or no changes detected.
  *       401:
- *         description: Authentication required
+ *         description: Authentication required.
  *       403:
- *         description: User does not have access to this ticket
+ *         description: User does not have access to this ticket.
  *       404:
- *         description: Ticket not found
+ *         description: Ticket not found.
  *       500:
- *         description: Server error
+ *         description: Server error.
  *
  *   delete:
- *     summary: Delete a ticket
- *     description: Deletes a ticket. Check the controller implementation for its current deletion behavior.
+ *     summary: Soft-delete a ticket
+ *     description: |
+ *       Marks a ticket as deleted by setting deleted_at.
+ *       The ticket is not physically removed from the database.
+ *       A Story cannot be deleted while it has active child Tasks.
  *     tags:
  *       - Tickets
  *     security:
@@ -400,24 +480,21 @@ router.get("/", authMiddleware, getTickets);
  *         schema:
  *           type: string
  *           format: uuid
- *         description: Ticket UUID
+ *         description: Ticket UUID.
  *     responses:
  *       200:
- *         description: Ticket deleted successfully
+ *         description: Ticket soft-deleted successfully.
  *       400:
- *         description: Invalid ticket ID
+ *         description: Invalid ticket ID or Story has active child Tasks.
  *       401:
- *         description: Authentication required
+ *         description: Authentication required.
+ *       403:
+ *         description: User does not have access to this ticket.
  *       404:
- *         description: Ticket not found
+ *         description: Ticket not found.
  *       500:
- *         description: Server error
+ *         description: Server error.
  */
-
-// Ticket routes.
-router.get("/:ticketId", authMiddleware, getTicketById);
-router.put("/:ticketId", authMiddleware, updateTicket);
-router.delete("/:ticketId", authMiddleware, deleteTicket);
 
 /**
  * @swagger
@@ -425,11 +502,14 @@ router.delete("/:ticketId", authMiddleware, deleteTicket);
  *   patch:
  *     summary: Update ticket status
  *     description: |
- *       Updates only the status of an existing ticket.
- *       This API is designed for the Kanban board drag-and-drop feature.
+ *       Updates only the status_id of an existing ticket.
+ *       This endpoint is designed for Kanban board drag-and-drop.
  *
  *       The authenticated user must be a member of the ticket's project.
  *       The ticket must belong to the user's organization and must not be deleted.
+ *
+ *       This endpoint also records the status change in ticket history
+ *       and ticket activity, and notifies the assigned employee when applicable.
  *     tags:
  *       - Tickets
  *     security:
@@ -441,7 +521,7 @@ router.delete("/:ticketId", authMiddleware, deleteTicket);
  *         schema:
  *           type: string
  *           format: uuid
- *         description: Unique ID of the ticket.
+ *         description: UUID of the ticket to update.
  *     requestBody:
  *       required: true
  *       content:
@@ -450,15 +530,18 @@ router.delete("/:ticketId", authMiddleware, deleteTicket);
  *             type: object
  *             required:
  *               - status_id
+ *             additionalProperties: false
  *             properties:
  *               status_id:
  *                 type: string
  *                 format: uuid
- *                 description: UUID of the new ticket status.
- *                 example: "YOUR_STATUS_UUID"
+ *                 description: UUID of the new status.
+ *                 example: f05ea9ce-c78b-4913-98d6-96b1b0acbb22
+ *           example:
+ *             status_id: f05ea9ce-c78b-4913-98d6-96b1b0acbb22
  *     responses:
  *       200:
- *         description: Ticket status updated successfully or ticket already has the selected status.
+ *         description: Ticket status updated successfully, or ticket already has the selected status.
  *         content:
  *           application/json:
  *             schema:
@@ -470,11 +553,18 @@ router.delete("/:ticketId", authMiddleware, deleteTicket);
  *                 message:
  *                   type: string
  *                   example: Ticket status updated successfully.
+ *                 warnings:
+ *                   type: array
+ *                   items:
+ *                     type: string
+ *                   description: Optional warnings if history, activity, or notification logging fails.
  *                 data:
  *                   type: object
- *                   description: Updated ticket details.
+ *                   description: Updated ticket record.
  *       400:
  *         description: Invalid ticket ID or status ID.
+ *       401:
+ *         description: Authentication required.
  *       403:
  *         description: User is not a member of the ticket's project.
  *       404:
@@ -482,6 +572,13 @@ router.delete("/:ticketId", authMiddleware, deleteTicket);
  *       500:
  *         description: Internal server error.
  */
+
+// Ticket routes.
+router.post("/", authMiddleware, createTicket);
+router.get("/", authMiddleware, getTickets);
+router.get("/:ticketId", authMiddleware, getTicketById);
+router.put("/:ticketId", authMiddleware, updateTicket);
+router.delete("/:ticketId", authMiddleware, deleteTicket);
 
 // Update only the ticket status (Kanban drag-and-drop).
 router.patch("/:ticketId/status", authMiddleware, updateTicketStatus);
