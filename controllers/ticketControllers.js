@@ -281,7 +281,8 @@ const createTicket = async (req, res) => {
       if (!(await employeeExists(assigned_to, organization_id))) {
         return res.status(400).json({
           success: false,
-          message: "The selected assignee does not belong to your organization.",
+          message:
+            "The selected assignee does not belong to your organization.",
         });
       }
 
@@ -306,8 +307,7 @@ const createTicket = async (req, res) => {
         typeof description === "string" ? description.trim() || null : null,
       status_id,
       priority_id,
-      assigned_to:
-        normalizedTicketType === "TASK" ? assigned_to : null,
+      assigned_to: normalizedTicketType === "TASK" ? assigned_to : null,
       due_date: due_date || null,
       created_by: user_id,
     };
@@ -358,7 +358,9 @@ const createTicket = async (req, res) => {
 
     if (activityError) {
       console.error("Ticket Activity creation error:", activityError.message);
-      warnings.push("Ticket created, but its Activity record could not be saved.");
+      warnings.push(
+        "Ticket created, but its Activity record could not be saved.",
+      );
     }
 
     // STEP 20: Notify the assignee when a Task is assigned during creation.
@@ -379,16 +381,20 @@ const createTicket = async (req, res) => {
         if (!notificationResult.success) {
           console.error(
             "Ticket assignment notification failed:",
-            notificationResult.error
+            notificationResult.error,
           );
-          warnings.push("Ticket created, but the assignment notification failed.");
+          warnings.push(
+            "Ticket created, but the assignment notification failed.",
+          );
         }
       } catch (notificationError) {
         console.error(
           "Ticket assignment notification error:",
-          notificationError.message
+          notificationError.message,
         );
-        warnings.push("Ticket created, but the assignment notification failed.");
+        warnings.push(
+          "Ticket created, but the assignment notification failed.",
+        );
       }
     }
 
@@ -408,7 +414,6 @@ const createTicket = async (req, res) => {
     });
   }
 };
-
 
 // Retrieve tickets with filters, pagination, and related details.
 const getTickets = async (req, res) => {
@@ -488,11 +493,7 @@ const getTickets = async (req, res) => {
     };
 
     for (const [field, value] of Object.entries(booleanFilters)) {
-      if (
-        value !== undefined &&
-        value !== "true" &&
-        value !== "false"
-      ) {
+      if (value !== undefined && value !== "true" && value !== "false") {
         return res.status(400).json({
           success: false,
           message: `${field} must be true or false.`,
@@ -504,11 +505,7 @@ const getTickets = async (req, res) => {
     const pageLimit = Number(limit);
     const pageOffset = Number(offset);
 
-    if (
-      !Number.isInteger(pageLimit) ||
-      pageLimit < 1 ||
-      pageLimit > 200
-    ) {
+    if (!Number.isInteger(pageLimit) || pageLimit < 1 || pageLimit > 200) {
       return res.status(400).json({
         success: false,
         message: "limit must be an integer between 1 and 200.",
@@ -543,11 +540,10 @@ const getTickets = async (req, res) => {
     // STEP 9: Restrict EMPLOYEE access to their project memberships.
     // ADMIN can retrieve all tickets in their organization.
     if (role !== "ADMIN") {
-      const { data: memberships, error: membershipError } =
-        await supabaseAdmin
-          .from("project_members")
-          .select("project_id")
-          .eq("user_id", user_id);
+      const { data: memberships, error: membershipError } = await supabaseAdmin
+        .from("project_members")
+        .select("project_id")
+        .eq("user_id", user_id);
 
       if (membershipError) {
         console.error("Project membership error:", membershipError.message);
@@ -559,7 +555,7 @@ const getTickets = async (req, res) => {
       }
 
       const accessibleProjectIds = [
-        ...new Set((memberships || []).map(item => item.project_id)),
+        ...new Set((memberships || []).map((item) => item.project_id)),
       ];
 
       // Return an empty result if the employee has no project memberships.
@@ -592,9 +588,7 @@ const getTickets = async (req, res) => {
 
     // Retrieve Tasks assigned to the logged-in user.
     if (my_tickets === "true") {
-      query = query
-        .eq("ticket_type", "TASK")
-        .eq("assigned_to", user_id);
+      query = query.eq("ticket_type", "TASK").eq("assigned_to", user_id);
     }
 
     // Retrieve tickets created by the logged-in user.
@@ -620,9 +614,7 @@ const getTickets = async (req, res) => {
 
     // Retrieve independent Tasks without a parent Story.
     if (independent === "true") {
-      query = query
-        .eq("ticket_type", "TASK")
-        .is("parent_ticket_id", null);
+      query = query.eq("ticket_type", "TASK").is("parent_ticket_id", null);
     }
 
     // Search ticket titles.
@@ -665,45 +657,46 @@ const getTickets = async (req, res) => {
 
     // STEP 12: Collect unique related IDs from the retrieved tickets.
     const statusIds = [
-      ...new Set(tickets.map(ticket => ticket.status_id).filter(Boolean)),
+      ...new Set(tickets.map((ticket) => ticket.status_id).filter(Boolean)),
     ];
 
     const priorityIds = [
-      ...new Set(tickets.map(ticket => ticket.priority_id).filter(Boolean)),
+      ...new Set(tickets.map((ticket) => ticket.priority_id).filter(Boolean)),
     ];
 
     const projectIds = [
-      ...new Set(tickets.map(ticket => ticket.project_id).filter(Boolean)),
+      ...new Set(tickets.map((ticket) => ticket.project_id).filter(Boolean)),
     ];
 
     const userIds = [
       ...new Set(
         tickets
-          .flatMap(ticket => [ticket.assigned_to, ticket.created_by])
-          .filter(Boolean)
+          .flatMap((ticket) => [ticket.assigned_to, ticket.created_by])
+          .filter(Boolean),
       ),
     ];
 
     const parentStoryIds = [
       ...new Set(
         tickets
-          .filter(ticket => ticket.ticket_type === "TASK")
-          .map(ticket => ticket.parent_ticket_id)
-          .filter(Boolean)
+          .filter((ticket) => ticket.ticket_type === "TASK")
+          .map((ticket) => ticket.parent_ticket_id)
+          .filter(Boolean),
       ),
     ];
 
     const storyIds = tickets
-      .filter(ticket => ticket.ticket_type === "STORY")
-      .map(ticket => ticket.ticket_id);
+      .filter((ticket) => ticket.ticket_type === "STORY")
+      .map((ticket) => ticket.ticket_id);
 
     // STEP 13: Fetch related status names.
     let statuses = [];
 
     if (statusIds.length > 0) {
+      // Fetch status details, including Kanban display order.
       const { data, error: statusError } = await supabaseAdmin
         .from("statuses")
-        .select("status_id, name")
+        .select("status_id, name, position")
         .in("status_id", statusIds);
 
       if (statusError) throw statusError;
@@ -790,40 +783,34 @@ const getTickets = async (req, res) => {
     }
 
     // STEP 19: Create Maps for efficient matching of related records.
-    const statusMap = new Map(
-      statuses.map(item => [item.status_id, item])
-    );
+    const statusMap = new Map(statuses.map((item) => [item.status_id, item]));
 
     const priorityMap = new Map(
-      priorities.map(item => [item.priority_id, item])
+      priorities.map((item) => [item.priority_id, item]),
     );
 
-    const userMap = new Map(
-      users.map(item => [item.user_id, item])
-    );
+    const userMap = new Map(users.map((item) => [item.user_id, item]));
 
-    const projectMap = new Map(
-      projects.map(item => [item.project_id, item])
-    );
+    const projectMap = new Map(projects.map((item) => [item.project_id, item]));
 
     const parentStoryMap = new Map(
-      parentStories.map(item => [item.ticket_id, item])
+      parentStories.map((item) => [item.ticket_id, item]),
     );
 
     // Count how many Tasks belong to each Story.
     const childTaskCountMap = new Map();
 
-    childTasks.forEach(task => {
+    childTasks.forEach((task) => {
       const parentId = task.parent_ticket_id;
 
       childTaskCountMap.set(
         parentId,
-        (childTaskCountMap.get(parentId) || 0) + 1
+        (childTaskCountMap.get(parentId) || 0) + 1,
       );
     });
 
     // STEP 20: Attach related details to each ticket.
-    const enrichedTickets = tickets.map(ticket => ({
+    const enrichedTickets = tickets.map((ticket) => ({
       ...ticket,
 
       // Status details.
@@ -853,8 +840,7 @@ const getTickets = async (req, res) => {
       // Number of active child Tasks for Stories.
       ...(ticket.ticket_type === "STORY"
         ? {
-            child_task_count:
-              childTaskCountMap.get(ticket.ticket_id) || 0,
+            child_task_count: childTaskCountMap.get(ticket.ticket_id) || 0,
           }
         : {}),
     }));
@@ -871,7 +857,6 @@ const getTickets = async (req, res) => {
       },
       data: enrichedTickets,
     });
-
   } catch (error) {
     console.error("Unexpected get tickets error:", error.message);
 
@@ -882,274 +867,266 @@ const getTickets = async (req, res) => {
   }
 };
 
-
 // GET TICKET BY ID
 // Retrieves one ticket with its related details, comments, activities, and history.
 const getTicketById = async (req, res) => {
-    try {
-        // STEP 1: Get the authenticated user's information.
-        const { user_id, organization_id, role } = req.user || {};
-        const { ticketId } = req.params;
+  try {
+    // STEP 1: Get the authenticated user's information.
+    const { user_id, organization_id, role } = req.user || {};
+    const { ticketId } = req.params;
 
-        // STEP 2: Validate authentication and ticket ID.
-        if (!user_id || !organization_id) {
-            return res.status(401).json({
-                success: false,
-                message: "Unauthorized. User information is missing."
-            });
-        }
+    // STEP 2: Validate authentication and ticket ID.
+    if (!user_id || !organization_id) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized. User information is missing.",
+      });
+    }
 
-        if (!isValidUUID(ticketId)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid ticket ID."
-            });
-        }
+    if (!isValidUUID(ticketId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ticket ID.",
+      });
+    }
 
-        // STEP 3: Retrieve the ticket within the user's organization.
-        // Soft-deleted tickets are excluded.
-        const { data: ticket, error: ticketError } = await supabaseAdmin
+    // STEP 3: Retrieve the ticket within the user's organization.
+    // Soft-deleted tickets are excluded.
+    const { data: ticket, error: ticketError } = await supabaseAdmin
+      .from("tickets")
+      .select("*")
+      .eq("ticket_id", ticketId)
+      .eq("organization_id", organization_id)
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    if (ticketError) throw ticketError;
+
+    if (!ticket) {
+      return res.status(404).json({
+        success: false,
+        message: "Ticket not found.",
+      });
+    }
+
+    // STEP 4: Employees can access tickets only in their assigned projects.
+    // ADMIN users can access all tickets in their organization.
+    if (role !== "ADMIN") {
+      const { data: membership, error: membershipError } = await supabaseAdmin
+        .from("project_members")
+        .select("project_member_id")
+        .eq("project_id", ticket.project_id)
+        .eq("user_id", user_id)
+        .maybeSingle();
+
+      if (membershipError) throw membershipError;
+
+      if (!membership) {
+        return res.status(403).json({
+          success: false,
+          message: "You do not have access to this ticket.",
+        });
+      }
+    }
+
+    // STEP 5: Fetch the ticket's related records.
+    // These queries run together to reduce response time.
+    const [
+      statusResult,
+      priorityResult,
+      projectResult,
+      parentResult,
+      childTasksResult,
+      commentsResult,
+      activitiesResult,
+      historyResult,
+    ] = await Promise.all([
+      // Get ticket status, including its Kanban display order.
+      supabaseAdmin
+        .from("statuses")
+        .select("status_id, name, position")
+        .eq("status_id", ticket.status_id)
+        .maybeSingle(),
+
+      // Get ticket priority.
+      supabaseAdmin
+        .from("priorities")
+        .select("priority_id, name, level")
+        .eq("priority_id", ticket.priority_id)
+        .maybeSingle(),
+
+      // Get project information.
+      supabaseAdmin
+        .from("projects")
+        .select("project_id, name, description")
+        .eq("project_id", ticket.project_id)
+        .eq("organization_id", organization_id)
+        .maybeSingle(),
+
+      // Get parent Story when the current ticket is a child Task.
+      ticket.parent_ticket_id
+        ? supabaseAdmin
             .from("tickets")
-            .select("*")
-            .eq("ticket_id", ticketId)
+            .select("ticket_id, title, ticket_type, status_id")
+            .eq("ticket_id", ticket.parent_ticket_id)
             .eq("organization_id", organization_id)
             .is("deleted_at", null)
-            .maybeSingle();
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
 
-        if (ticketError) throw ticketError;
+      // Get child Tasks when the current ticket is a Story.
+      ticket.ticket_type === "STORY"
+        ? supabaseAdmin
+            .from("tickets")
+            .select("*")
+            .eq("parent_ticket_id", ticket.ticket_id)
+            .eq("organization_id", organization_id)
+            .eq("ticket_type", "TASK")
+            .is("deleted_at", null)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
 
-        if (!ticket) {
-            return res.status(404).json({
-                success: false,
-                message: "Ticket not found."
-            });
-        }
+      // Get active comments for this ticket.
+      supabaseAdmin
+        .from("comments")
+        .select("*")
+        .eq("ticket_id", ticket.ticket_id)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: true }),
 
-        // STEP 4: Employees can access tickets only in their assigned projects.
-        // ADMIN users can access all tickets in their organization.
-        if (role !== "ADMIN") {
-            const { data: membership, error: membershipError } =
-                await supabaseAdmin
-                    .from("project_members")
-                    .select("project_member_id")
-                    .eq("project_id", ticket.project_id)
-                    .eq("user_id", user_id)
-                    .maybeSingle();
+      // Get activity timeline.
+      supabaseAdmin
+        .from("ticket_activities")
+        .select("*")
+        .eq("ticket_id", ticket.ticket_id)
+        .eq("organization_id", organization_id)
+        .order("created_at", { ascending: false }),
 
-            if (membershipError) throw membershipError;
+      // Get field-level change history.
+      supabaseAdmin
+        .from("ticket_history")
+        .select("*")
+        .eq("ticket_id", ticket.ticket_id)
+        .order("created_at", { ascending: false }),
+    ]);
 
-            if (!membership) {
-                return res.status(403).json({
-                    success: false,
-                    message: "You do not have access to this ticket."
-                });
-            }
-        }
+    // STEP 6: Check whether any related query failed.
+    const relatedResults = [
+      statusResult,
+      priorityResult,
+      projectResult,
+      parentResult,
+      childTasksResult,
+      commentsResult,
+      activitiesResult,
+      historyResult,
+    ];
 
-        // STEP 5: Fetch the ticket's related records.
-        // These queries run together to reduce response time.
-        const [
-            statusResult,
-            priorityResult,
-            projectResult,
-            parentResult,
-            childTasksResult,
-            commentsResult,
-            activitiesResult,
-            historyResult
-        ] = await Promise.all([
-            // Get ticket status.
-            supabaseAdmin
-                .from("statuses")
-                .select("status_id, name")
-                .eq("status_id", ticket.status_id)
-                .maybeSingle(),
+    const relatedError = relatedResults.find((result) => result.error);
 
-            // Get ticket priority.
-            supabaseAdmin
-                .from("priorities")
-                .select("priority_id, name, level")
-                .eq("priority_id", ticket.priority_id)
-                .maybeSingle(),
+    if (relatedError) throw relatedError.error;
 
-            // Get project information.
-            supabaseAdmin
-                .from("projects")
-                .select("project_id, name, description")
-                .eq("project_id", ticket.project_id)
-                .eq("organization_id", organization_id)
-                .maybeSingle(),
+    // STEP 7: Collect user IDs for creator, assignee, comments,
+    // activities, history, and child Tasks.
+    const relatedUserIds = new Set(
+      [
+        ticket.created_by,
+        ticket.assigned_to,
+        ...(commentsResult.data || []).map((item) => item.user_id),
+        ...(activitiesResult.data || []).map((item) => item.user_id),
+        ...(historyResult.data || []).map((item) => item.user_id),
+        ...(childTasksResult.data || []).flatMap((item) => [
+          item.created_by,
+          item.assigned_to,
+        ]),
+      ].filter(Boolean),
+    );
 
-            // Get parent Story when the current ticket is a child Task.
-            ticket.parent_ticket_id
-                ? supabaseAdmin
-                    .from("tickets")
-                    .select("ticket_id, title, ticket_type, status_id")
-                    .eq("ticket_id", ticket.parent_ticket_id)
-                    .eq("organization_id", organization_id)
-                    .is("deleted_at", null)
-                    .maybeSingle()
-                : Promise.resolve({ data: null, error: null }),
+    // STEP 8: Fetch all related users in one query.
+    let users = [];
 
-            // Get child Tasks when the current ticket is a Story.
-            ticket.ticket_type === "STORY"
-                ? supabaseAdmin
-                    .from("tickets")
-                    .select("*")
-                    .eq("parent_ticket_id", ticket.ticket_id)
-                    .eq("organization_id", organization_id)
-                    .eq("ticket_type", "TASK")
-                    .is("deleted_at", null)
-                    .order("created_at", { ascending: false })
-                : Promise.resolve({ data: [], error: null }),
+    if (relatedUserIds.size > 0) {
+      const { data: userData, error: usersError } = await supabaseAdmin
+        .from("users")
+        .select("user_id, name, email, role")
+        .eq("organization_id", organization_id)
+        .in("user_id", [...relatedUserIds]);
 
-            // Get active comments for this ticket.
-            supabaseAdmin
-                .from("comments")
-                .select("*")
-                .eq("ticket_id", ticket.ticket_id)
-                .is("deleted_at", null)
-                .order("created_at", { ascending: true }),
+      if (usersError) throw usersError;
 
-            // Get activity timeline.
-            supabaseAdmin
-                .from("ticket_activities")
-                .select("*")
-                .eq("ticket_id", ticket.ticket_id)
-                .eq("organization_id", organization_id)
-                .order("created_at", { ascending: false }),
-
-            // Get field-level change history.
-            supabaseAdmin
-                .from("ticket_history")
-                .select("*")
-                .eq("ticket_id", ticket.ticket_id)
-                .order("created_at", { ascending: false })
-        ]);
-
-        // STEP 6: Check whether any related query failed.
-        const relatedResults = [
-            statusResult,
-            priorityResult,
-            projectResult,
-            parentResult,
-            childTasksResult,
-            commentsResult,
-            activitiesResult,
-            historyResult
-        ];
-
-        const relatedError = relatedResults.find(result => result.error);
-
-        if (relatedError) throw relatedError.error;
-
-        // STEP 7: Collect user IDs for creator, assignee, comments,
-        // activities, history, and child Tasks.
-        const relatedUserIds = new Set([
-            ticket.created_by,
-            ticket.assigned_to,
-            ...(commentsResult.data || []).map(item => item.user_id),
-            ...(activitiesResult.data || []).map(item => item.user_id),
-            ...(historyResult.data || []).map(item => item.user_id),
-            ...(childTasksResult.data || []).flatMap(item => [
-                item.created_by,
-                item.assigned_to
-            ])
-        ].filter(Boolean));
-
-        // STEP 8: Fetch all related users in one query.
-        let users = [];
-
-        if (relatedUserIds.size > 0) {
-            const { data: userData, error: usersError } = await supabaseAdmin
-                .from("users")
-                .select("user_id, name, email, role")
-                .eq("organization_id", organization_id)
-                .in("user_id", [...relatedUserIds]);
-
-            if (usersError) throw usersError;
-
-            users = userData || [];
-        }
-
-        // Create a Map so we can quickly find a user by ID.
-        const userMap = new Map(
-            users.map(user => [user.user_id, user])
-        );
-
-        // STEP 9: Prepare child Tasks with their related information.
-        const childTasks = (childTasksResult.data || []).map(child => ({
-            ...child,
-            assignee: child.assigned_to
-                ? userMap.get(child.assigned_to) || null
-                : null,
-            creator: userMap.get(child.created_by) || null
-        }));
-
-        // STEP 10: Prepare comments with their author details.
-        const comments = (commentsResult.data || []).map(comment => ({
-            ...comment,
-            author: userMap.get(comment.user_id) || null
-        }));
-
-        // STEP 11: Prepare activity records with actor details.
-        const activities = (activitiesResult.data || []).map(activity => ({
-            ...activity,
-            actor: activity.user_id
-                ? userMap.get(activity.user_id) || null
-                : null
-        }));
-
-        // STEP 12: Prepare field-change history with user details.
-        const history = (historyResult.data || []).map(item => ({
-            ...item,
-            changed_by: item.user_id
-                ? userMap.get(item.user_id) || null
-                : null
-        }));
-
-        // STEP 13: Build the complete ticket response.
-        const ticketDetails = {
-            ...ticket,
-
-            status: statusResult.data || null,
-            priority: priorityResult.data || null,
-            project: projectResult.data || null,
-
-            creator: userMap.get(ticket.created_by) || null,
-
-            assignee: ticket.assigned_to
-                ? userMap.get(ticket.assigned_to) || null
-                : null,
-
-            parent_story: parentResult.data || null,
-
-            child_tasks: childTasks,
-            child_task_count: childTasks.length,
-
-            comments,
-            activities,
-            history
-        };
-
-        // STEP 14: Return the complete ticket details.
-        return res.status(200).json({
-            success: true,
-            message: "Ticket details retrieved successfully.",
-            data: ticketDetails
-        });
-
-    } catch (error) {
-        console.error("Get Ticket By ID Error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error while retrieving ticket details.",
-            error: error.message
-        });
+      users = userData || [];
     }
-};
 
+    // Create a Map so we can quickly find a user by ID.
+    const userMap = new Map(users.map((user) => [user.user_id, user]));
+
+    // STEP 9: Prepare child Tasks with their related information.
+    const childTasks = (childTasksResult.data || []).map((child) => ({
+      ...child,
+      assignee: child.assigned_to
+        ? userMap.get(child.assigned_to) || null
+        : null,
+      creator: userMap.get(child.created_by) || null,
+    }));
+
+    // STEP 10: Prepare comments with their author details.
+    const comments = (commentsResult.data || []).map((comment) => ({
+      ...comment,
+      author: userMap.get(comment.user_id) || null,
+    }));
+
+    // STEP 11: Prepare activity records with actor details.
+    const activities = (activitiesResult.data || []).map((activity) => ({
+      ...activity,
+      actor: activity.user_id ? userMap.get(activity.user_id) || null : null,
+    }));
+
+    // STEP 12: Prepare field-change history with user details.
+    const history = (historyResult.data || []).map((item) => ({
+      ...item,
+      changed_by: item.user_id ? userMap.get(item.user_id) || null : null,
+    }));
+
+    // STEP 13: Build the complete ticket response.
+    const ticketDetails = {
+      ...ticket,
+
+      status: statusResult.data || null,
+      priority: priorityResult.data || null,
+      project: projectResult.data || null,
+
+      creator: userMap.get(ticket.created_by) || null,
+
+      assignee: ticket.assigned_to
+        ? userMap.get(ticket.assigned_to) || null
+        : null,
+
+      parent_story: parentResult.data || null,
+
+      child_tasks: childTasks,
+      child_task_count: childTasks.length,
+
+      comments,
+      activities,
+      history,
+    };
+
+    // STEP 14: Return the complete ticket details.
+    return res.status(200).json({
+      success: true,
+      message: "Ticket details retrieved successfully.",
+      data: ticketDetails,
+    });
+  } catch (error) {
+    console.error("Get Ticket By ID Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error while retrieving ticket details.",
+      error: error.message,
+    });
+  }
+};
 
 const updateTicket = async (req, res) => {
   try {
@@ -1162,14 +1139,14 @@ const updateTicket = async (req, res) => {
     if (!user_id || !organization_id) {
       return res.status(401).json({
         success: false,
-        message: "Authenticated user or organization is missing."
+        message: "Authenticated user or organization is missing.",
       });
     }
 
     if (!isValidUUID(ticketId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid ticket ID."
+        message: "Invalid ticket ID.",
       });
     }
 
@@ -1181,37 +1158,36 @@ const updateTicket = async (req, res) => {
       "priority_id",
       "assigned_to",
       "due_date",
-      "parent_ticket_id"
+      "parent_ticket_id",
     ];
 
     const suppliedFields = Object.keys(body);
 
     if (
       suppliedFields.length === 0 ||
-      suppliedFields.some(field => !allowedFields.includes(field))
+      suppliedFields.some((field) => !allowedFields.includes(field))
     ) {
       return res.status(400).json({
         success: false,
-        message: "Provide at least one supported field to update."
+        message: "Provide at least one supported field to update.",
       });
     }
 
     // STEP 4: Retrieve the existing active ticket.
-    const { data: existingTicket, error: findError } =
-      await supabaseAdmin
-        .from("tickets")
-        .select("*")
-        .eq("ticket_id", ticketId)
-        .eq("organization_id", organization_id)
-        .is("deleted_at", null)
-        .maybeSingle();
+    const { data: existingTicket, error: findError } = await supabaseAdmin
+      .from("tickets")
+      .select("*")
+      .eq("ticket_id", ticketId)
+      .eq("organization_id", organization_id)
+      .is("deleted_at", null)
+      .maybeSingle();
 
     if (findError) throw findError;
 
     if (!existingTicket) {
       return res.status(404).json({
         success: false,
-        message: "Ticket not found."
+        message: "Ticket not found.",
       });
     }
 
@@ -1219,7 +1195,7 @@ const updateTicket = async (req, res) => {
     if (!(await projectMemberExists(existingTicket.project_id, user_id))) {
       return res.status(403).json({
         success: false,
-        message: "You do not have access to this ticket."
+        message: "You do not have access to this ticket.",
       });
     }
 
@@ -1233,10 +1209,14 @@ const updateTicket = async (req, res) => {
       if (oldValue !== newValue) {
         changes.push({
           field_name: field,
-          old_value: oldValue === null || oldValue === undefined
-            ? null : String(oldValue),
-          new_value: newValue === null || newValue === undefined
-            ? null : String(newValue)
+          old_value:
+            oldValue === null || oldValue === undefined
+              ? null
+              : String(oldValue),
+          new_value:
+            newValue === null || newValue === undefined
+              ? null
+              : String(newValue),
         });
       }
     };
@@ -1246,7 +1226,7 @@ const updateTicket = async (req, res) => {
       if (typeof body.title !== "string" || !body.title.trim()) {
         return res.status(400).json({
           success: false,
-          message: "Ticket title must be a non-empty string."
+          message: "Ticket title must be a non-empty string.",
         });
       }
 
@@ -1256,13 +1236,10 @@ const updateTicket = async (req, res) => {
 
     // STEP 8: Validate and update the description.
     if (body.description !== undefined) {
-      if (
-        body.description !== null &&
-        typeof body.description !== "string"
-      ) {
+      if (body.description !== null && typeof body.description !== "string") {
         return res.status(400).json({
           success: false,
-          message: "Description must be a string or null."
+          message: "Description must be a string or null.",
         });
       }
 
@@ -1274,7 +1251,7 @@ const updateTicket = async (req, res) => {
       addChange(
         "description",
         existingTicket.description,
-        updateData.description
+        updateData.description,
       );
     }
 
@@ -1286,7 +1263,7 @@ const updateTicket = async (req, res) => {
       ) {
         return res.status(400).json({
           success: false,
-          message: "The selected status is invalid."
+          message: "The selected status is invalid.",
         });
       }
 
@@ -1302,7 +1279,7 @@ const updateTicket = async (req, res) => {
       ) {
         return res.status(400).json({
           success: false,
-          message: "The selected priority is invalid."
+          message: "The selected priority is invalid.",
         });
       }
 
@@ -1313,13 +1290,10 @@ const updateTicket = async (req, res) => {
     // STEP 11: Validate and update Task assignment.
     if (body.assigned_to !== undefined) {
       // Stories cannot be assigned to employees.
-      if (
-        existingTicket.ticket_type === "STORY" &&
-        body.assigned_to !== null
-      ) {
+      if (existingTicket.ticket_type === "STORY" && body.assigned_to !== null) {
         return res.status(400).json({
           success: false,
-          message: "A Story cannot be assigned to an employee."
+          message: "A Story cannot be assigned to an employee.",
         });
       }
 
@@ -1330,7 +1304,7 @@ const updateTicket = async (req, res) => {
         ) {
           return res.status(400).json({
             success: false,
-            message: "The selected assignee is invalid."
+            message: "The selected assignee is invalid.",
           });
         }
 
@@ -1338,39 +1312,33 @@ const updateTicket = async (req, res) => {
         if (
           !(await projectMemberExists(
             existingTicket.project_id,
-            body.assigned_to
+            body.assigned_to,
           ))
         ) {
           return res.status(400).json({
             success: false,
-            message: "The selected assignee is not a project member."
+            message: "The selected assignee is not a project member.",
           });
         }
       }
 
       updateData.assigned_to = body.assigned_to;
-      addChange(
-        "assigned_to",
-        existingTicket.assigned_to,
-        body.assigned_to
-      );
+      addChange("assigned_to", existingTicket.assigned_to, body.assigned_to);
     }
 
     // STEP 12: Validate and update the due date.
     if (body.due_date !== undefined) {
       if (
         body.due_date !== null &&
-        (
-          typeof body.due_date !== "string" ||
+        (typeof body.due_date !== "string" ||
           !/^\d{4}-\d{2}-\d{2}$/.test(body.due_date) ||
           Number.isNaN(Date.parse(`${body.due_date}T00:00:00Z`)) ||
-          new Date(`${body.due_date}T00:00:00Z`)
-            .toISOString().slice(0, 10) !== body.due_date
-        )
+          new Date(`${body.due_date}T00:00:00Z`).toISOString().slice(0, 10) !==
+            body.due_date)
       ) {
         return res.status(400).json({
           success: false,
-          message: "due_date must be a valid YYYY-MM-DD date or null."
+          message: "due_date must be a valid YYYY-MM-DD date or null.",
         });
       }
 
@@ -1387,7 +1355,7 @@ const updateTicket = async (req, res) => {
       ) {
         return res.status(400).json({
           success: false,
-          message: "A Story cannot have a parent ticket."
+          message: "A Story cannot have a parent ticket.",
         });
       }
 
@@ -1398,28 +1366,27 @@ const updateTicket = async (req, res) => {
         ) {
           return res.status(400).json({
             success: false,
-            message: "A valid parent Story ID is required."
+            message: "A valid parent Story ID is required.",
           });
         }
 
         // Find an active Story in the same organization and project.
-        const { data: parentStory, error: parentError } =
-          await supabaseAdmin
-            .from("tickets")
-            .select("ticket_id")
-            .eq("ticket_id", body.parent_ticket_id)
-            .eq("organization_id", organization_id)
-            .eq("project_id", existingTicket.project_id)
-            .eq("ticket_type", "STORY")
-            .is("deleted_at", null)
-            .maybeSingle();
+        const { data: parentStory, error: parentError } = await supabaseAdmin
+          .from("tickets")
+          .select("ticket_id")
+          .eq("ticket_id", body.parent_ticket_id)
+          .eq("organization_id", organization_id)
+          .eq("project_id", existingTicket.project_id)
+          .eq("ticket_type", "STORY")
+          .is("deleted_at", null)
+          .maybeSingle();
 
         if (parentError) throw parentError;
 
         if (!parentStory) {
           return res.status(400).json({
             success: false,
-            message: "Parent must be an active Story in the same project."
+            message: "Parent must be an active Story in the same project.",
           });
         }
 
@@ -1427,7 +1394,7 @@ const updateTicket = async (req, res) => {
         if (body.parent_ticket_id === ticketId) {
           return res.status(400).json({
             success: false,
-            message: "A ticket cannot be its own parent."
+            message: "A ticket cannot be its own parent.",
           });
         }
       }
@@ -1438,7 +1405,7 @@ const updateTicket = async (req, res) => {
       addChange(
         "parent_ticket_id",
         existingTicket.parent_ticket_id,
-        body.parent_ticket_id
+        body.parent_ticket_id,
       );
     }
 
@@ -1446,38 +1413,37 @@ const updateTicket = async (req, res) => {
     if (changes.length === 0) {
       return res.status(400).json({
         success: false,
-        message: "No changes detected."
+        message: "No changes detected.",
       });
     }
 
     // STEP 15: Update the ticket.
     // The database trigger also maintains updated_at.
-    const { data: updatedTicket, error: updateError } =
-      await supabaseAdmin
-        .from("tickets")
-        .update(updateData)
-        .eq("ticket_id", ticketId)
-        .eq("organization_id", organization_id)
-        .is("deleted_at", null)
-        .select()
-        .maybeSingle();
+    const { data: updatedTicket, error: updateError } = await supabaseAdmin
+      .from("tickets")
+      .update(updateData)
+      .eq("ticket_id", ticketId)
+      .eq("organization_id", organization_id)
+      .is("deleted_at", null)
+      .select()
+      .maybeSingle();
 
     if (updateError) throw updateError;
 
     if (!updatedTicket) {
       return res.status(404).json({
         success: false,
-        message: "Ticket not found or no longer available."
+        message: "Ticket not found or no longer available.",
       });
     }
 
     // STEP 16: Record field changes in ticket_history.
-    const historyRecords = changes.map(change => ({
+    const historyRecords = changes.map((change) => ({
       ticket_id: ticketId,
       user_id,
       field_name: change.field_name,
       old_value: change.old_value,
-      new_value: change.new_value
+      new_value: change.new_value,
     }));
 
     const { error: historyError } = await supabaseAdmin
@@ -1499,10 +1465,10 @@ const updateTicket = async (req, res) => {
       priority_id: "PRIORITY_CHANGED",
       assigned_to: "TICKET_ASSIGNED",
       due_date: "DUE_DATE_CHANGED",
-      parent_ticket_id: "PARENT_CHANGED"
+      parent_ticket_id: "PARENT_CHANGED",
     };
 
-    const activityRecords = changes.map(change => ({
+    const activityRecords = changes.map((change) => ({
       ticket_id: ticketId,
       organization_id,
       user_id,
@@ -1511,8 +1477,8 @@ const updateTicket = async (req, res) => {
       metadata: {
         field_name: change.field_name,
         old_value: change.old_value,
-        new_value: change.new_value
-      }
+        new_value: change.new_value,
+      },
     }));
 
     const { error: activityError } = await supabaseAdmin
@@ -1538,7 +1504,7 @@ const updateTicket = async (req, res) => {
           title: "New ticket assigned",
           message: `You have been assigned the ticket: ${updatedTicket.title}.`,
           referenceType: "TICKET",
-          referenceId: updatedTicket.ticket_id
+          referenceId: updatedTicket.ticket_id,
         });
 
         if (!result.success) {
@@ -1564,7 +1530,7 @@ const updateTicket = async (req, res) => {
           title: "Ticket status changed",
           message: `The status of ticket "${updatedTicket.title}" has been changed.`,
           referenceType: "TICKET",
-          referenceId: updatedTicket.ticket_id
+          referenceId: updatedTicket.ticket_id,
         });
 
         if (!result.success) {
@@ -1590,7 +1556,7 @@ const updateTicket = async (req, res) => {
           title: "Ticket priority changed",
           message: `The priority of ticket "${updatedTicket.title}" has been changed.`,
           referenceType: "TICKET",
-          referenceId: updatedTicket.ticket_id
+          referenceId: updatedTicket.ticket_id,
         });
 
         if (!result.success) {
@@ -1607,19 +1573,17 @@ const updateTicket = async (req, res) => {
       success: true,
       message: "Ticket updated successfully.",
       data: updatedTicket,
-      ...(warnings.length > 0 && { warnings })
+      ...(warnings.length > 0 && { warnings }),
     });
-
   } catch (error) {
     console.error("Unexpected update ticket error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "An unexpected error occurred while updating the ticket."
+      message: "An unexpected error occurred while updating the ticket.",
     });
   }
 };
-
 
 // DELETE TICKET (SOFT DELETE)
 // Marks a ticket as deleted without permanently removing its database record.
@@ -1632,14 +1596,14 @@ const deleteTicket = async (req, res) => {
     if (!user_id || !organization_id) {
       return res.status(401).json({
         success: false,
-        message: "Authenticated user or organization is missing."
+        message: "Authenticated user or organization is missing.",
       });
     }
 
     if (!isValidUUID(ticketId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid ticket ID."
+        message: "Invalid ticket ID.",
       });
     }
 
@@ -1657,7 +1621,7 @@ const deleteTicket = async (req, res) => {
     if (!ticket) {
       return res.status(404).json({
         success: false,
-        message: "Ticket not found."
+        message: "Ticket not found.",
       });
     }
 
@@ -1665,7 +1629,7 @@ const deleteTicket = async (req, res) => {
     if (!(await projectMemberExists(ticket.project_id, user_id))) {
       return res.status(403).json({
         success: false,
-        message: "You do not have access to this ticket."
+        message: "You do not have access to this ticket.",
       });
     }
 
@@ -1685,7 +1649,8 @@ const deleteTicket = async (req, res) => {
       if (count > 0) {
         return res.status(400).json({
           success: false,
-          message: "This Story cannot be deleted because it has active child Tasks. Detach or delete the child Tasks first."
+          message:
+            "This Story cannot be deleted because it has active child Tasks. Detach or delete the child Tasks first.",
         });
       }
     }
@@ -1708,7 +1673,7 @@ const deleteTicket = async (req, res) => {
     if (!deletedTicket) {
       return res.status(404).json({
         success: false,
-        message: "Ticket was not found or has already been deleted."
+        message: "Ticket was not found or has already been deleted.",
       });
     }
 
@@ -1723,8 +1688,8 @@ const deleteTicket = async (req, res) => {
         description: `Deleted ticket "${ticket.title}".`,
         metadata: {
           ticket_type: ticket.ticket_type,
-          deleted_at: deletedAt
-        }
+          deleted_at: deletedAt,
+        },
       });
 
     // The ticket is already soft-deleted, so activity failure
@@ -1733,7 +1698,9 @@ const deleteTicket = async (req, res) => {
 
     if (activityError) {
       console.error("Ticket deletion activity error:", activityError);
-      warnings.push("Ticket deleted, but the activity record could not be saved.");
+      warnings.push(
+        "Ticket deleted, but the activity record could not be saved.",
+      );
     }
 
     // STEP 7: Return the deletion result.
@@ -1741,15 +1708,14 @@ const deleteTicket = async (req, res) => {
       success: true,
       message: "Ticket deleted successfully.",
       data: deletedTicket,
-      ...(warnings.length > 0 && { warnings })
+      ...(warnings.length > 0 && { warnings }),
     });
-
   } catch (error) {
     console.error("Unexpected delete ticket error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "An unexpected error occurred while deleting the ticket."
+      message: "An unexpected error occurred while deleting the ticket.",
     });
   }
 };
@@ -1758,177 +1724,169 @@ const deleteTicket = async (req, res) => {
 // This API is used by the Kanban board's drag-and-drop feature.
 // It updates only the status_id of a ticket.
 const updateTicketStatus = async (req, res) => {
-    try {
-        // STEP 1: Get the authenticated user's information.
-        const { user_id, organization_id } = req.user;
+  try {
+    // STEP 1: Get the authenticated user's information.
+    const { user_id, organization_id } = req.user;
 
-        // Get ticket ID from URL and new status ID from request body.
-        const { ticketId } = req.params;
-        const { status_id } = req.body;
+    // Get ticket ID from URL and new status ID from request body.
+    const { ticketId } = req.params;
+    const { status_id } = req.body;
 
-        // STEP 2: Validate the ticket ID.
-        if (!isValidUUID(ticketId)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid ticket ID."
-            });
-        }
-
-        // STEP 3: Validate the new status ID.
-        if (!isValidUUID(status_id)) {
-            return res.status(400).json({
-                success: false,
-                message: "A valid status ID is required."
-            });
-        }
-
-        // STEP 4: Check whether the requested status exists.
-        const validStatus = await statusExists(status_id);
-
-        if (!validStatus) {
-            return res.status(404).json({
-                success: false,
-                message: "Selected status does not exist."
-            });
-        }
-
-        // STEP 5: Fetch the active ticket within the user's organization.
-        const { data: existingTicket, error: ticketError } =
-            await supabaseAdmin
-                .from("tickets")
-                .select("*")
-                .eq("ticket_id", ticketId)
-                .eq("organization_id", organization_id)
-                .is("deleted_at", null)
-                .maybeSingle();
-
-        if (ticketError) throw ticketError;
-
-        if (!existingTicket) {
-            return res.status(404).json({
-                success: false,
-                message: "Ticket not found."
-            });
-        }
-
-        // STEP 6: Verify that the user belongs to the ticket's project.
-        const isProjectMember = await projectMemberExists(
-            existingTicket.project_id,
-            user_id
-        );
-
-        if (!isProjectMember) {
-            return res.status(403).json({
-                success: false,
-                message: "You are not a member of this project."
-            });
-        }
-
-        // STEP 7: Avoid an unnecessary database update if status is unchanged.
-        if (existingTicket.status_id === status_id) {
-            return res.status(200).json({
-                success: true,
-                message: "Ticket is already in the selected status.",
-                data: existingTicket
-            });
-        }
-
-        // STEP 8: Update only the status_id column.
-        const { data: updatedTicket, error: updateError } =
-            await supabaseAdmin
-                .from("tickets")
-                .update({
-                    status_id: status_id
-                })
-                .eq("ticket_id", ticketId)
-                .eq("organization_id", organization_id)
-                .is("deleted_at", null)
-                .select()
-                .single();
-
-        if (updateError) throw updateError;
-
-        // STEP 9: Record the status change in ticket_history.
-        const { error: historyError } = await supabaseAdmin
-            .from("ticket_history")
-            .insert({
-                ticket_id: ticketId,
-                user_id: user_id,
-                field_name: "status_id",
-                old_value: existingTicket.status_id,
-                new_value: status_id
-            });
-
-        // Keep the successful status update even if history logging fails.
-        const warnings = [];
-
-        if (historyError) {
-            console.error("Ticket history error:", historyError.message);
-            warnings.push("Status updated, but history could not be recorded.");
-        }
-
-        // STEP 10: Record the change in the ticket activity timeline.
-        const { error: activityError } = await supabaseAdmin
-            .from("ticket_activities")
-            .insert({
-                ticket_id: ticketId,
-                organization_id: organization_id,
-                user_id: user_id,
-                activity_type: "STATUS_CHANGED",
-                description: "Ticket status was changed.",
-                metadata: {
-                    old_status_id: existingTicket.status_id,
-                    new_status_id: status_id
-                }
-            });
-
-        if (activityError) {
-            console.error("Ticket activity error:", activityError.message);
-            warnings.push("Status updated, but activity could not be recorded.");
-        }
-
-        // STEP 11: Notify the assigned employee about the status change.
-        if (existingTicket.assigned_to) {
-            try {
-                await createNotifications({
-                    organization_id: organization_id,
-                    sender_id: user_id,
-                    recipient_ids: [existingTicket.assigned_to],
-                    type: "TICKET_STATUS_CHANGED",
-                    title: "Ticket Status Updated",
-                    message: `The status of ticket "${existingTicket.title}" has been changed.`,
-                    reference_type: "TICKET",
-                    reference_id: ticketId
-                });
-            } catch (notificationError) {
-                console.error(
-                    "Status notification error:",
-                    notificationError.message
-                );
-
-                warnings.push(
-                    "Status updated, but notification could not be sent."
-                );
-            }
-        }
-
-        // STEP 12: Return the updated ticket.
-        return res.status(200).json({
-            success: true,
-            message: "Ticket status updated successfully.",
-            warnings: warnings.length > 0 ? warnings : undefined,
-            data: updatedTicket
-        });
-
-    } catch (error) {
-        console.error("Update Ticket Status Error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error while updating ticket status.",
-            error: error.message
-        });
+    // STEP 2: Validate the ticket ID.
+    if (!isValidUUID(ticketId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ticket ID.",
+      });
     }
+
+    // STEP 3: Validate the new status ID.
+    if (!isValidUUID(status_id)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid status ID is required.",
+      });
+    }
+
+    // STEP 4: Check whether the requested status exists.
+    const validStatus = await statusExists(status_id);
+
+    if (!validStatus) {
+      return res.status(404).json({
+        success: false,
+        message: "Selected status does not exist.",
+      });
+    }
+
+    // STEP 5: Fetch the active ticket within the user's organization.
+    const { data: existingTicket, error: ticketError } = await supabaseAdmin
+      .from("tickets")
+      .select("*")
+      .eq("ticket_id", ticketId)
+      .eq("organization_id", organization_id)
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    if (ticketError) throw ticketError;
+
+    if (!existingTicket) {
+      return res.status(404).json({
+        success: false,
+        message: "Ticket not found.",
+      });
+    }
+
+    // STEP 6: Verify that the user belongs to the ticket's project.
+    const isProjectMember = await projectMemberExists(
+      existingTicket.project_id,
+      user_id,
+    );
+
+    if (!isProjectMember) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not a member of this project.",
+      });
+    }
+
+    // STEP 7: Avoid an unnecessary database update if status is unchanged.
+    if (existingTicket.status_id === status_id) {
+      return res.status(200).json({
+        success: true,
+        message: "Ticket is already in the selected status.",
+        data: existingTicket,
+      });
+    }
+
+    // STEP 8: Update only the status_id column.
+    const { data: updatedTicket, error: updateError } = await supabaseAdmin
+      .from("tickets")
+      .update({
+        status_id: status_id,
+      })
+      .eq("ticket_id", ticketId)
+      .eq("organization_id", organization_id)
+      .is("deleted_at", null)
+      .select()
+      .single();
+
+    if (updateError) throw updateError;
+
+    // STEP 9: Record the status change in ticket_history.
+    const { error: historyError } = await supabaseAdmin
+      .from("ticket_history")
+      .insert({
+        ticket_id: ticketId,
+        user_id: user_id,
+        field_name: "status_id",
+        old_value: existingTicket.status_id,
+        new_value: status_id,
+      });
+
+    // Keep the successful status update even if history logging fails.
+    const warnings = [];
+
+    if (historyError) {
+      console.error("Ticket history error:", historyError.message);
+      warnings.push("Status updated, but history could not be recorded.");
+    }
+
+    // STEP 10: Record the change in the ticket activity timeline.
+    const { error: activityError } = await supabaseAdmin
+      .from("ticket_activities")
+      .insert({
+        ticket_id: ticketId,
+        organization_id: organization_id,
+        user_id: user_id,
+        activity_type: "STATUS_CHANGED",
+        description: "Ticket status was changed.",
+        metadata: {
+          old_status_id: existingTicket.status_id,
+          new_status_id: status_id,
+        },
+      });
+
+    if (activityError) {
+      console.error("Ticket activity error:", activityError.message);
+      warnings.push("Status updated, but activity could not be recorded.");
+    }
+
+    // STEP 11: Notify the assigned employee about the status change.
+    if (existingTicket.assigned_to) {
+      try {
+        await createNotifications({
+          organization_id: organization_id,
+          sender_id: user_id,
+          recipient_ids: [existingTicket.assigned_to],
+          type: "TICKET_STATUS_CHANGED",
+          title: "Ticket Status Updated",
+          message: `The status of ticket "${existingTicket.title}" has been changed.`,
+          reference_type: "TICKET",
+          reference_id: ticketId,
+        });
+      } catch (notificationError) {
+        console.error("Status notification error:", notificationError.message);
+
+        warnings.push("Status updated, but notification could not be sent.");
+      }
+    }
+
+    // STEP 12: Return the updated ticket.
+    return res.status(200).json({
+      success: true,
+      message: "Ticket status updated successfully.",
+      warnings: warnings.length > 0 ? warnings : undefined,
+      data: updatedTicket,
+    });
+  } catch (error) {
+    console.error("Update Ticket Status Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error while updating ticket status.",
+      error: error.message,
+    });
+  }
 };
 
 module.exports = {
@@ -1937,5 +1895,5 @@ module.exports = {
   getTicketById,
   updateTicket,
   deleteTicket,
-  updateTicketStatus
+  updateTicketStatus,
 };
