@@ -1,24 +1,25 @@
-// Import the Supabase admin client.
-// This should match the client export in your existing config/supabase.js file.
+
 const { supabaseAdmin } = require("../config/supabase");
 
 // -------------------------------------------------------------
 // HELPER: Count tickets using organization, status, and assignee.
-// Optional filters let us reuse the same function for both roles.
+// Optional filters allow us to reuse this function for both roles.
+// Soft-deleted tickets are excluded from all dashboard statistics.
 // -------------------------------------------------------------
 const getTicketCount = async ({
     organizationId,
     statusId = null,
     userId = null
 }) => {
-    // Start with a count query that does not download ticket records.
+    // Start a count query without downloading ticket records.
     let query = supabaseAdmin
         .from("tickets")
         .select("ticket_id", {
             count: "exact",
             head: true
         })
-        .eq("organization_id", organizationId);
+        .eq("organization_id", organizationId)
+        .is("deleted_at", null);
 
     // Filter by status when a status ID is provided.
     if (statusId) {
@@ -40,18 +41,28 @@ const getTicketCount = async ({
     return count ?? 0;
 };
 
+
 // -------------------------------------------------------------
-// CONTROLLER: Get dashboard statistics for the logged-in user.
-// ADMIN receives organization-wide statistics.
-// EMPLOYEE receives statistics for tickets assigned to them.
+// CONTROLLER: GET DASHBOARD STATISTICS
+//
+// ADMIN:
+// - Organization-wide project and employee counts.
+// - Organization-wide ticket counts by status.
+//
+// EMPLOYEE:
+// - Tickets assigned to the logged-in employee.
+// - Assigned-ticket counts by status.
 // -------------------------------------------------------------
 const getDashboard = async (req, res) => {
     try {
-        // STEP 1: Read the authenticated user's details.
-        // These values must be set by authMiddleware.
-        const { user_id, organization_id, role } = req.user || {};
+        // STEP 1: Read authenticated user information.
+        const {
+            user_id,
+            organization_id,
+            role
+        } = req.user || {};
 
-        // STEP 2: Verify that authentication supplied the required data.
+        // STEP 2: Verify authentication information.
         if (!user_id || !organization_id || !role) {
             return res.status(401).json({
                 success: false,
@@ -59,7 +70,7 @@ const getDashboard = async (req, res) => {
             });
         }
 
-        // STEP 3: Accept only the two roles used by this application.
+        // STEP 3: Validate the user's role.
         if (!["ADMIN", "EMPLOYEE"].includes(role)) {
             return res.status(403).json({
                 success: false,
@@ -67,16 +78,20 @@ const getDashboard = async (req, res) => {
             });
         }
 
-        // STEP 4: Retrieve the status IDs from the statuses table.
-        // The names must match your seeded values exactly.
+        // STEP 4: Define the five ticket statuses.
         const requiredStatuses = [
-            "Open",
+            "New / Active",
             "In Progress",
-            "Resolved",
+            "Blog / Feedback",
+            "Resolved / Done",
             "Closed"
         ];
 
-        const { data: statuses, error: statusError } = await supabaseAdmin
+        // Fetch the status IDs from the database.
+        const {
+            data: statuses,
+            error: statusError
+        } = await supabaseAdmin
             .from("statuses")
             .select("status_id, name")
             .in("name", requiredStatuses);
@@ -85,15 +100,14 @@ const getDashboard = async (req, res) => {
             throw statusError;
         }
 
-        // Create a lookup object so we can find a status ID by its name.
+        // Create a lookup object containing status names and UUIDs.
         const statusIds = {};
 
         for (const status of statuses || []) {
             statusIds[status.name] = status.status_id;
         }
 
-        // If a required status is missing, report a configuration error
-        // instead of returning misleading dashboard statistics.
+        // Check whether any required status is missing.
         const missingStatuses = requiredStatuses.filter(
             (name) => !statusIds[name]
         );
@@ -106,117 +120,160 @@ const getDashboard = async (req, res) => {
             });
         }
 
-        // STEP 5: Return organization-wide statistics for ADMIN.
+
+        // =====================================================
+        // STEP 5: ADMIN DASHBOARD
+        // =====================================================
         if (role === "ADMIN") {
-            // Run independent count queries in parallel for better performance.
+
+            // Execute independent count queries in parallel.
             const [
                 projectsResult,
                 employeesResult,
                 totalTickets,
-                openTickets,
+                newActiveTickets,
                 inProgressTickets,
-                resolvedTickets,
+                blogFeedbackTickets,
+                resolvedDoneTickets,
                 closedTickets
             ] = await Promise.all([
-                // Count all projects belonging to the Admin's organization.
+
+                // Count projects belonging to this organization.
                 supabaseAdmin
                     .from("projects")
-                    .select("project_id", { count: "exact", head: true })
+                    .select("project_id", {
+                        count: "exact",
+                        head: true
+                    })
                     .eq("organization_id", organization_id),
 
-                // Count employees, excluding Admin accounts.
+                // Count employees in this organization.
                 supabaseAdmin
                     .from("users")
-                    .select("user_id", { count: "exact", head: true })
+                    .select("user_id", {
+                        count: "exact",
+                        head: true
+                    })
                     .eq("organization_id", organization_id)
                     .eq("role", "EMPLOYEE"),
 
-                // Count all tickets in this organization.
+                // Count all active tickets in the organization.
                 getTicketCount({
                     organizationId: organization_id
                 }),
 
-                // Count tickets in each status across the organization.
+                // Count New / Active tickets.
                 getTicketCount({
                     organizationId: organization_id,
-                    statusId: statusIds["Open"]
+                    statusId: statusIds["New / Active"]
                 }),
 
+                // Count In Progress tickets.
                 getTicketCount({
                     organizationId: organization_id,
                     statusId: statusIds["In Progress"]
                 }),
 
+                // Count Blog / Feedback tickets.
                 getTicketCount({
                     organizationId: organization_id,
-                    statusId: statusIds["Resolved"]
+                    statusId: statusIds["Blog / Feedback"]
                 }),
 
+                // Count Resolved / Done tickets.
+                getTicketCount({
+                    organizationId: organization_id,
+                    statusId: statusIds["Resolved / Done"]
+                }),
+
+                // Count Closed tickets.
                 getTicketCount({
                     organizationId: organization_id,
                     statusId: statusIds["Closed"]
                 })
             ]);
 
-            // Check errors from the project and employee count queries.
+            // Check project count query errors.
             if (projectsResult.error) {
                 throw projectsResult.error;
             }
 
+            // Check employee count query errors.
             if (employeesResult.error) {
                 throw employeesResult.error;
             }
 
-            // STEP 6: Send the Admin dashboard response.
+            // STEP 6: Return ADMIN dashboard statistics.
             return res.status(200).json({
                 success: true,
+                message: "Admin dashboard statistics retrieved successfully.",
                 data: {
                     role: "ADMIN",
+
                     totalProjects: projectsResult.count ?? 0,
                     totalEmployees: employeesResult.count ?? 0,
+
                     totalTickets,
-                    openTickets,
+                    newActiveTickets,
                     inProgressTickets,
-                    resolvedTickets,
+                    blogFeedbackTickets,
+                    resolvedDoneTickets,
                     closedTickets
                 }
             });
         }
 
-        // STEP 7: Return assigned-ticket statistics for EMPLOYEE.
-        // Both organization_id and assigned_to are used to scope the counts.
+
+        // =====================================================
+        // STEP 7: EMPLOYEE DASHBOARD
+        // =====================================================
+
+        // Count tickets assigned to this employee,
+        // grouped by the five available statuses.
         const [
             assignedTickets,
-            openTickets,
+            newActiveTickets,
             inProgressTickets,
-            resolvedTickets,
+            blogFeedbackTickets,
+            resolvedDoneTickets,
             closedTickets
         ] = await Promise.all([
-            // Count every ticket assigned to this employee.
+
+            // Count all active tickets assigned to this employee.
             getTicketCount({
                 organizationId: organization_id,
                 userId: user_id
             }),
 
-            // Count the employee's assigned tickets by status.
+            // Count assigned New / Active tickets.
             getTicketCount({
                 organizationId: organization_id,
-                statusId: statusIds["Open"],
+                statusId: statusIds["New / Active"],
                 userId: user_id
             }),
 
+            // Count assigned In Progress tickets.
             getTicketCount({
                 organizationId: organization_id,
                 statusId: statusIds["In Progress"],
                 userId: user_id
             }),
 
+            // Count assigned Blog / Feedback tickets.
             getTicketCount({
                 organizationId: organization_id,
-                statusId: statusIds["Resolved"],
+                statusId: statusIds["Blog / Feedback"],
                 userId: user_id
             }),
 
+            // Count assigned Resolved / Done tickets.
+            getTicketCount({
+                organizationId: organization_id,
+                statusId: statusIds["Resolved / Done"],
+                userId: user_id
+            }),
+
+            // Count assigned Closed tickets.
             getTicketCount({
                 organizationId: organization_id,
                 statusId: statusIds["Closed"],
@@ -224,23 +281,27 @@ const getDashboard = async (req, res) => {
             })
         ]);
 
-        // STEP 8: Send the Employee dashboard response.
+        // STEP 8: Return EMPLOYEE dashboard statistics.
         return res.status(200).json({
             success: true,
+            message: "Employee dashboard statistics retrieved successfully.",
             data: {
                 role: "EMPLOYEE",
+
                 assignedTickets,
-                openTickets,
+                newActiveTickets,
                 inProgressTickets,
-                resolvedTickets,
+                blogFeedbackTickets,
+                resolvedDoneTickets,
                 closedTickets
             }
         });
+
     } catch (error) {
-        // Log the technical error on the server for debugging.
+        // Log technical errors for backend debugging.
         console.error("Get Dashboard Error:", error);
 
-        // Return a safe message to the API caller.
+        // Return a safe error response.
         return res.status(500).json({
             success: false,
             message: "Failed to retrieve dashboard statistics."
@@ -248,7 +309,8 @@ const getDashboard = async (req, res) => {
     }
 };
 
-// Export the controller so the route can use it.
+
+// Export the dashboard controller.
 module.exports = {
     getDashboard
 };
