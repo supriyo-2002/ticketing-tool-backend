@@ -8,7 +8,8 @@ const authMiddleware = require("../middleware/authMiddleware");
 // Import deleted ticket controller.
 const {
   getDeletedTickets,
-  restoreDeletedTicket
+  restoreDeletedTicket,
+  permanentlyDeleteTicket,
 } = require("../controllers/deletedTicketController");
 
 // =====================================================
@@ -199,5 +200,87 @@ router.patch(
   authMiddleware,
   restoreDeletedTicket
 );
+
+
+
+/**
+ * @swagger
+ * /api/tickets/deleted/{ticketId}/permanent:
+ *   delete:
+ *     summary: Permanently delete a ticket
+ *     description: |
+ *       Permanently deletes a ticket from the operational database
+ *       after archiving its original ticket data, comments,
+ *       activities, and history.
+ *
+ *       Only ADMIN users can perform this operation.
+ *
+ *       The ticket must already be soft-deleted.
+ *
+ *       A Story cannot be permanently deleted while Tasks
+ *       still reference it. Its Tasks must be permanently
+ *       deleted first.
+ *     tags: [Deleted Tickets]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: ticketId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: ID of the deleted ticket
+ *     responses:
+ *       200:
+ *         description: Ticket permanently deleted and archived successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Ticket permanently deleted and archived successfully.
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     success:
+ *                       type: boolean
+ *                       example: true
+ *                     archive_id:
+ *                       type: string
+ *                       format: uuid
+ *                     ticket_id:
+ *                       type: string
+ *                       format: uuid
+ *                     permanently_deleted_by:
+ *                       type: string
+ *                       format: uuid
+ *                     permanently_deleted_at:
+ *                       type: string
+ *                       format: date-time
+ *       400:
+ *         description: Invalid ticket ID
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Only ADMIN can permanently delete tickets
+ *       404:
+ *         description: Deleted ticket not found
+ *       409:
+ *         description: Story still has Tasks referencing it
+ *       500:
+ *         description: Internal server error
+ */
+router.delete(
+  "/deleted/:ticketId/permanent",
+  authMiddleware,
+  permanentlyDeleteTicket
+);
+
 
 module.exports = router;

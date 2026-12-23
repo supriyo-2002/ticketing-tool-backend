@@ -368,8 +368,110 @@ const restoreDeletedTicket = async (req, res) => {
 };
 
 
+// -------------------------------------------------------------
+// PERMANENTLY DELETE TICKET
+// ADMIN ONLY.
+// Calls PostgreSQL function to archive and permanently delete
+// the ticket and all its associated comments, activities,
+// and history in one transaction.
+// -------------------------------------------------------------
+
+const permanentlyDeleteTicket = async (req, res) => {
+  try {
+    const { user_id, organization_id, role } = req.user || {};
+    const { ticketId } = req.params;
+
+    // 1. Validate authenticated user.
+    if (!user_id || !organization_id || !role) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated user information is missing.",
+      });
+    }
+
+    // 2. Only ADMIN can permanently delete tickets.
+    if (role !== "ADMIN") {
+      return res.status(403).json({
+        success: false,
+        message: "Only ADMIN can permanently delete tickets.",
+      });
+    }
+
+    // 3. Validate ticket UUID.
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    if (!ticketId || !uuidRegex.test(ticketId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ticket ID.",
+      });
+    }
+
+    // 4. Call PostgreSQL transactional function.
+    const { data, error } = await supabaseAdmin.rpc(
+      "permanently_delete_ticket",
+      {
+        p_ticket_id: ticketId,
+        p_organization_id: organization_id,
+        p_admin_user_id: user_id,
+      }
+    );
+
+    if (error) {
+      console.error("Permanent ticket deletion database error:", error);
+
+      // Ticket not found or not in Recycle Bin.
+      if (error.message?.includes("Deleted ticket not found")) {
+        return res.status(404).json({
+          success: false,
+          message: "Deleted ticket not found.",
+        });
+      }
+
+      // Story still has Tasks.
+      if (error.message?.includes("Tasks still reference it")) {
+        return res.status(409).json({
+          success: false,
+          message:
+            "Cannot permanently delete this Story because Tasks still reference it. Permanently delete its Tasks first.",
+        });
+      }
+
+      // Database-level authorization check.
+      if (error.message?.includes("Only organization ADMINs")) {
+        return res.status(403).json({
+          success: false,
+          message: "Only organization ADMIN can permanently delete tickets.",
+        });
+      }
+
+      throw error;
+    }
+
+    // 5. Return successful response.
+    return res.status(200).json({
+      success: true,
+      message: "Ticket permanently deleted and archived successfully.",
+      data,
+    });
+
+  } catch (error) {
+    console.error("Permanent delete ticket error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message:
+        "An unexpected error occurred while permanently deleting the ticket.",
+    });
+  }
+};
+
+
+
 // Export controller functions.
 module.exports = {
   getDeletedTickets,
   restoreDeletedTicket,
+  permanentlyDeleteTicket,
 };
