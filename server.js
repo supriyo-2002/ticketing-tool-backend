@@ -21,6 +21,7 @@ const profileRoutes = require("./routes/profileRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const commentRoutes = require("./routes/commentRoutes");
 const ticketActivityRoutes = require("./routes/ticketActivityRoutes");
+const deletedTicketRoutes = require("./routes/deletedTicketRoutes");
 // Initialize the Express application.
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -50,7 +51,6 @@ app.use("/api/auth", authRoutes);
 app.use("/api/auth", inviteRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/employees", employeeRoutes);
-app.use("/api/tickets", ticketRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/statuses", statusRoutes);
 app.use("/api/priorities", priorityRoutes);
@@ -58,6 +58,13 @@ app.use("/api/profile", profileRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/tickets", commentRoutes);
 app.use("/api/tickets", ticketActivityRoutes);
+app.use("/api/tickets", deletedTicketRoutes);
+// Deleted ticket routes must come before general ticket routes.
+app.use("/api/tickets", deletedTicketRoutes);
+// Existing ticket routes.
+app.use("/api/tickets", ticketRoutes);
+
+
 // Health-check endpoint.
 app.get("/", (req, res) => {
     res.status(200).json({

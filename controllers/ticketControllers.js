@@ -1586,14 +1586,17 @@ const updateTicket = async (req, res) => {
 };
 
 // DELETE TICKET (SOFT DELETE)
+// ADMIN can delete any ticket in their organization.
+// EMPLOYEE can delete only tickets they personally created.
+
 // Marks a ticket as deleted without permanently removing its database record.
 const deleteTicket = async (req, res) => {
   try {
-    // STEP 1: Get authenticated user and ticket ID.
-    const { user_id, organization_id } = req.user || {};
+    // STEP 1: Get authenticated user details and ticket ID.
+    const { user_id, organization_id, role } = req.user || {};
     const { ticketId } = req.params;
 
-    if (!user_id || !organization_id) {
+    if (!user_id || !organization_id || !role) {
       return res.status(401).json({
         success: false,
         message: "Authenticated user or organization is missing.",
@@ -1608,9 +1611,17 @@ const deleteTicket = async (req, res) => {
     }
 
     // STEP 2: Find the active ticket in the user's organization.
+    // We also fetch created_by to verify ticket ownership.
     const { data: ticket, error: ticketError } = await supabaseAdmin
       .from("tickets")
-      .select("ticket_id, title, ticket_type, project_id")
+      .select(`
+        ticket_id,
+        title,
+        ticket_type,
+        project_id,
+        created_by,
+        assigned_to
+      `)
       .eq("ticket_id", ticketId)
       .eq("organization_id", organization_id)
       .is("deleted_at", null)
@@ -1621,24 +1632,42 @@ const deleteTicket = async (req, res) => {
     if (!ticket) {
       return res.status(404).json({
         success: false,
-        message: "Ticket not found.",
+        message: "Ticket not found or already deleted.",
       });
     }
 
-    // STEP 3: Verify that the user belongs to this project.
-    if (!(await projectMemberExists(ticket.project_id, user_id))) {
+    // STEP 3: Verify deletion permission.
+    // ADMIN can delete any ticket in their organization.
+    // EMPLOYEE can delete only tickets created by themselves.
+    if (role === "EMPLOYEE" && ticket.created_by !== user_id) {
       return res.status(403).json({
         success: false,
-        message: "You do not have access to this ticket.",
+        message:
+          "You cannot delete this ticket. Employees can only delete tickets they created.",
       });
     }
 
-    // STEP 4: If this is a Story, check whether it has active child Tasks.
+    // STEP 4: Validate project membership for employees.
+    // Admins have organization-wide ticket management access.
+    if (
+      role === "EMPLOYEE" &&
+      !(await projectMemberExists(ticket.project_id, user_id))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have access to this project.",
+      });
+    }
+
+    // STEP 5: If this is a Story, check whether it has active child Tasks.
     // A Story cannot be deleted while active Tasks are attached to it.
     if (ticket.ticket_type === "STORY") {
       const { count, error: childTaskError } = await supabaseAdmin
         .from("tickets")
-        .select("ticket_id", { count: "exact", head: true })
+        .select("ticket_id", {
+          count: "exact",
+          head: true,
+        })
         .eq("parent_ticket_id", ticketId)
         .eq("organization_id", organization_id)
         .eq("ticket_type", "TASK")
@@ -1655,18 +1684,28 @@ const deleteTicket = async (req, res) => {
       }
     }
 
-    // STEP 5: Soft-delete the ticket.
-    // The ticket remains in the database with a deletion timestamp.
+    // STEP 6: Soft-delete the ticket.
+    // Record both the deletion timestamp and the user who deleted it.
     const deletedAt = new Date().toISOString();
 
-    const { data: deletedTicket, error: deleteError } = await supabaseAdmin
-      .from("tickets")
-      .update({ deleted_at: deletedAt })
-      .eq("ticket_id", ticketId)
-      .eq("organization_id", organization_id)
-      .is("deleted_at", null)
-      .select("ticket_id, title, ticket_type, deleted_at")
-      .maybeSingle();
+    const { data: deletedTicket, error: deleteError } =
+      await supabaseAdmin
+        .from("tickets")
+        .update({
+          deleted_at: deletedAt,
+          deleted_by: user_id,
+        })
+        .eq("ticket_id", ticketId)
+        .eq("organization_id", organization_id)
+        .is("deleted_at", null)
+        .select(`
+          ticket_id,
+          title,
+          ticket_type,
+          deleted_at,
+          deleted_by
+        `)
+        .maybeSingle();
 
     if (deleteError) throw deleteError;
 
@@ -1677,7 +1716,7 @@ const deleteTicket = async (req, res) => {
       });
     }
 
-    // STEP 6: Record the deletion in the activity timeline.
+    // STEP 7: Record the deletion in the ticket activity timeline.
     const { error: activityError } = await supabaseAdmin
       .from("ticket_activities")
       .insert({
@@ -1689,37 +1728,45 @@ const deleteTicket = async (req, res) => {
         metadata: {
           ticket_type: ticket.ticket_type,
           deleted_at: deletedAt,
+          deleted_by: user_id,
+          created_by: ticket.created_by,
+          assigned_to: ticket.assigned_to,
         },
       });
 
-    // The ticket is already soft-deleted, so activity failure
-    // should not make the API report that deletion itself failed.
+    // The ticket is already soft-deleted.
+    // Activity failure should not report the deletion as unsuccessful.
     const warnings = [];
 
     if (activityError) {
-      console.error("Ticket deletion activity error:", activityError);
+      console.error(
+        "Ticket deletion activity error:",
+        activityError
+      );
+
       warnings.push(
-        "Ticket deleted, but the activity record could not be saved.",
+        "Ticket deleted, but the activity record could not be saved."
       );
     }
 
-    // STEP 7: Return the deletion result.
+    // STEP 8: Return the deletion result.
     return res.status(200).json({
       success: true,
       message: "Ticket deleted successfully.",
       data: deletedTicket,
       ...(warnings.length > 0 && { warnings }),
     });
+
   } catch (error) {
     console.error("Unexpected delete ticket error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "An unexpected error occurred while deleting the ticket.",
+      message:
+        "An unexpected error occurred while deleting the ticket.",
     });
   }
 };
-
 // UPDATE TICKET STATUS
 // This API is used by the Kanban board's drag-and-drop feature.
 // It updates only the status_id of a ticket.
