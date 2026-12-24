@@ -4,6 +4,7 @@ const router = express.Router();
 
 // Import activity and history controllers.
 const {
+    getGlobalActivities,
     getTicketActivities,
     getTicketHistory
 } = require("../controllers/ticketActivityController");
@@ -15,7 +16,100 @@ const authMiddleware = require("../middleware/authMiddleware");
  * @swagger
  * tags:
  *   name: Ticket Activities
- *   description: APIs for retrieving ticket activities and field-level history
+ *   description: APIs for global activity feeds, ticket timelines, and field-level history
+ */
+
+
+/**
+ * =====================================================
+ * GLOBAL ACTIVITY FEED
+ * GET /api/tickets/activities
+ * =====================================================
+ */
+
+/**
+ * @swagger
+ * /api/tickets/activities:
+ *   get:
+ *     summary: Get global activity feed
+ *     description: Retrieves recent activities across all accessible projects, Stories, and Tasks. Admins can view activities across their organization, while employees can view activities from projects they belong to. Deleted tickets and comment events are excluded.
+ *     tags: [Ticket Activities]
+ *     security:
+ *       - bearerAuth: []
+ *
+ *     parameters:
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 20
+ *           minimum: 1
+ *           maximum: 100
+ *         description: Number of activity records to retrieve.
+ *
+ *       - in: query
+ *         name: offset
+ *         schema:
+ *           type: integer
+ *           default: 0
+ *           minimum: 0
+ *         description: Number of records to skip.
+ *
+ *       - in: query
+ *         name: projectId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Filter activities by project ID.
+ *
+ *       - in: query
+ *         name: activityType
+ *         schema:
+ *           type: string
+ *         description: Filter by activity type, such as STATUS_CHANGED or PRIORITY_CHANGED.
+ *
+ *       - in: query
+ *         name: startDate
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *         description: Retrieve activities created on or after this date.
+ *
+ *       - in: query
+ *         name: endDate
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *         description: Retrieve activities created on or before this date.
+ *
+ *     responses:
+ *       200:
+ *         description: Global activities retrieved successfully.
+ *
+ *       400:
+ *         description: Invalid pagination values, project ID, or date filters.
+ *
+ *       401:
+ *         description: Unauthorized.
+ *
+ *       403:
+ *         description: User is not authorized to view activities.
+ *
+ *       500:
+ *         description: Internal server error.
+ */
+router.get(
+    "/activities",
+    authMiddleware,
+    getGlobalActivities
+);
+
+
+/**
+ * =====================================================
+ * INDIVIDUAL TICKET ACTIVITY TIMELINE
+ * GET /api/tickets/:ticketId/activities
+ * =====================================================
  */
 
 /**
@@ -23,10 +117,11 @@ const authMiddleware = require("../middleware/authMiddleware");
  * /api/tickets/{ticketId}/activities:
  *   get:
  *     summary: Get ticket activity timeline
- *     description: Retrieves the activity timeline of a ticket, including creation, assignment, status changes, priority changes, comments, and other recorded events.
+ *     description: Retrieves the activity timeline of a specific Story or Task, including creation, assignment, status changes, priority changes, and other recorded events.
  *     tags: [Ticket Activities]
  *     security:
  *       - bearerAuth: []
+ *
  *     parameters:
  *       - in: path
  *         name: ticketId
@@ -34,7 +129,8 @@ const authMiddleware = require("../middleware/authMiddleware");
  *         schema:
  *           type: string
  *           format: uuid
- *         description: Ticket ID
+ *         description: Ticket, Story, or Task ID.
+ *
  *       - in: query
  *         name: limit
  *         schema:
@@ -42,27 +138,34 @@ const authMiddleware = require("../middleware/authMiddleware");
  *           default: 50
  *           minimum: 1
  *           maximum: 200
- *         description: Number of activity records to retrieve
+ *         description: Number of activity records to retrieve.
+ *
  *       - in: query
  *         name: offset
  *         schema:
  *           type: integer
  *           default: 0
  *           minimum: 0
- *         description: Number of records to skip
+ *         description: Number of records to skip.
+ *
  *     responses:
  *       200:
- *         description: Ticket activities retrieved successfully
+ *         description: Ticket activities retrieved successfully.
+ *
  *       400:
- *         description: Invalid ticket ID or pagination values
+ *         description: Invalid ticket ID or pagination values.
+ *
  *       401:
- *         description: Unauthorized
+ *         description: Unauthorized.
+ *
  *       403:
- *         description: User is not a member of this project
+ *         description: User is not a member of this project.
+ *
  *       404:
- *         description: Ticket not found
+ *         description: Ticket not found.
+ *
  *       500:
- *         description: Internal server error
+ *         description: Internal server error.
  */
 router.get(
     "/:ticketId/activities",
@@ -70,15 +173,24 @@ router.get(
     getTicketActivities
 );
 
+
+/**
+ * =====================================================
+ * INDIVIDUAL TICKET FIELD HISTORY
+ * GET /api/tickets/:ticketId/history
+ * =====================================================
+ */
+
 /**
  * @swagger
  * /api/tickets/{ticketId}/history:
  *   get:
  *     summary: Get ticket field history
- *     description: Retrieves the field-level change history of a ticket, including the old value, new value, field name, and user who made the change.
+ *     description: Retrieves field-level changes for a specific Story or Task, including the field name, previous value, new value, and user who made the change.
  *     tags: [Ticket Activities]
  *     security:
  *       - bearerAuth: []
+ *
  *     parameters:
  *       - in: path
  *         name: ticketId
@@ -86,7 +198,8 @@ router.get(
  *         schema:
  *           type: string
  *           format: uuid
- *         description: Ticket ID
+ *         description: Ticket, Story, or Task ID.
+ *
  *       - in: query
  *         name: limit
  *         schema:
@@ -94,33 +207,41 @@ router.get(
  *           default: 50
  *           minimum: 1
  *           maximum: 200
- *         description: Number of history records to retrieve
+ *         description: Number of history records to retrieve.
+ *
  *       - in: query
  *         name: offset
  *         schema:
  *           type: integer
  *           default: 0
  *           minimum: 0
- *         description: Number of records to skip
+ *         description: Number of records to skip.
+ *
  *     responses:
  *       200:
- *         description: Ticket history retrieved successfully
+ *         description: Ticket history retrieved successfully.
+ *
  *       400:
- *         description: Invalid ticket ID or pagination values
+ *         description: Invalid ticket ID or pagination values.
+ *
  *       401:
- *         description: Unauthorized
+ *         description: Unauthorized.
+ *
  *       403:
- *         description: User is not a member of this project
+ *         description: User is not a member of this project.
+ *
  *       404:
- *         description: Ticket not found
+ *         description: Ticket not found.
+ *
  *       500:
- *         description: Internal server error
+ *         description: Internal server error.
  */
 router.get(
     "/:ticketId/history",
     authMiddleware,
     getTicketHistory
 );
+
 
 // Export the router.
 module.exports = router;
